@@ -7,6 +7,7 @@ description = "A quiet, native Rust display comfort companion for Windows"
 license = "LicenseRef-Proprietary"
 
 [dependencies]
+raw-window-handle = "0.6"
 eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

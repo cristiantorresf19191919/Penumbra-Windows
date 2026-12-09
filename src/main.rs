@@ -1,4 +1,5 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+mod design;
 mod ui;
 fn main() -> eframe::Result {
     #[cfg(windows)]

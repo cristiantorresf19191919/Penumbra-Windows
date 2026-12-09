@@ -10,8 +10,8 @@ use penumbra_windows::{
     storage, tone,
 };
 use std::time::{Duration, Instant};
-const BG: Color32 = Color32::from_rgb(15, 17, 22);
-const PANEL: Color32 = Color32::from_rgb(23, 26, 32);
+const BG: Color32 = crate::design::CANVAS;
+const PANEL: Color32 = crate::design::SURFACE;
 const LIFT: Color32 = Color32::from_rgb(30, 34, 41);
 const AMBER: Color32 = Color32::from_rgb(235, 185, 112);
 const TEXT: Color32 = Color32::from_rgb(232, 229, 221);
@@ -60,6 +60,8 @@ impl PenumbraApp {
         style.spacing.item_spacing = Vec2::new(10., 12.);
         style.spacing.button_padding = Vec2::new(14., 9.);
         cc.egui_ctx.set_style(style);
+        crate::design::configure(&cc.egui_ctx, AMBER, true);
+        crate::design::chrome(cc, true);
         let path = storage::directory().join("settings.json");
         let result = storage::load(&path);
         let loaded = result.is_ok();
@@ -172,13 +174,7 @@ impl PenumbraApp {
         ui.add_space(16.);
     }
     fn card<R>(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui) -> R) -> R {
-        egui::Frame::new()
-            .fill(PANEL)
-            .corner_radius(14)
-            .inner_margin(20)
-            .stroke(Stroke::new(1_f32, Color32::from_rgb(38, 42, 49)))
-            .show(ui, body)
-            .inner
+        crate::design::glass().show(ui, body).inner
     }
     fn slider(
         ui: &mut egui::Ui,
@@ -884,13 +880,11 @@ impl eframe::App for PenumbraApp {
                 });
             });
         egui::SidePanel::left("navigation")
-            .exact_width(184.)
+            .exact_width(208.)
             .frame(egui::Frame::new().fill(BG).inner_margin(20))
             .show(ctx, |ui| {
                 ui.add_space(12.);
-                ui.label(RichText::new("◐").size(38.).color(AMBER));
-                ui.label(RichText::new("Penumbra").size(23.).strong().color(TEXT));
-                ui.label(RichText::new("A little less glare.").small().color(MUTED));
+                crate::design::brand(ui, "Penumbra", "DISPLAY COMFORT", AMBER);
                 ui.add_space(32.);
                 for (tab, title) in [
                     (Tab::Now, "Now"),
@@ -900,13 +894,7 @@ impl eframe::App for PenumbraApp {
                     (Tab::Profiles, "Profiles"),
                     (Tab::Settings, "Settings"),
                 ] {
-                    if ui
-                        .add_sized(
-                            [144., 38.],
-                            egui::Button::new(title).selected(self.tab == tab),
-                        )
-                        .clicked()
-                    {
+                    if crate::design::tab(ui, title, self.tab == tab, AMBER).clicked() {
                         self.tab = tab;
                     }
                 }
