@@ -200,10 +200,28 @@ impl PenumbraApp {
             p.brightness = brightness / 100.;
             c = true;
         }
+        ui.horizontal(|ui| {
+            c |= Self::slider(ui, &mut p.contrast, -0.6..=0.5, "Contrast", "");
+            if ui.small_button("Reset contrast").clicked() {
+                p.contrast = 0.;
+                c = true;
+            }
+        });
+        ui.label(
+            RichText::new("Softer ← 0 is neutral → Crisper")
+                .small()
+                .color(MUTED),
+        );
+        ui.label(
+            RichText::new(
+                "Negative lifts the blacks and softens the punch. Positive crisps it up.",
+            )
+            .small()
+            .color(MUTED),
+        );
         c |= Self::slider(ui, &mut p.matte, 0.0..=1.0, "Matte texture", "");
         c |= Self::slider(ui, &mut p.paper, 0.0..=1.0, "Paper wash", "");
         ui.collapsing("Fine-tune the curve", |ui| {
-            c |= Self::slider(ui, &mut p.contrast, -0.6..=0.5, "Contrast", "");
             c |= Self::slider(ui, &mut p.midpoint, 0.75..=1.35, "Midpoint", "");
             c |= Self::slider(ui, &mut p.black, 0.0..=0.3, "Black point", "");
             c |= Self::slider(ui, &mut p.white, 0.7..=1.0, "White point", "");

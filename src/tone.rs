@@ -37,7 +37,9 @@ pub fn shape(x: f32, p: &Profile) -> f32 {
     y = if p.contrast >= 0. {
         y + (smooth - y) * p.contrast * 2.
     } else {
-        0.5 + (y - 0.5) * (1. + p.contrast)
+        let lift = -p.contrast * 0.30;
+        let ceiling = 1. - (-p.contrast * 0.12);
+        lift + y * (ceiling - lift)
     };
     y += p.shadows * y * (1. - y) * (1. - y);
     y += p.highlights * y * y * (1. - y);

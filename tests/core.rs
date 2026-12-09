@@ -227,3 +227,20 @@ fn night_guard_survives_monitor_overrides_and_fade_in() {
     assert_eq!(ordinary.brightness, 1.);
     assert_eq!(ordinary.matte, 0.);
 }
+
+#[test]
+fn contrast_matches_mac_softening_and_crisp_curve() {
+    let soft = Profile {
+        contrast: -0.6,
+        ..Default::default()
+    };
+    assert!((tone::shape(0., &soft) - 0.18).abs() < 0.00001);
+    assert!((tone::shape(1., &soft) - 0.928).abs() < 0.00001);
+    let crisp = Profile {
+        contrast: 0.5,
+        ..Default::default()
+    };
+    assert!((tone::shape(0.25, &crisp) - 0.15625).abs() < 0.00001);
+    assert_eq!(tone::shape(0., &crisp), 0.);
+    assert_eq!(tone::shape(1., &crisp), 1.);
+}

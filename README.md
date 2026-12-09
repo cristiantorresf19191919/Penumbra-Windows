@@ -15,10 +15,9 @@ runtime, online account, analytics, or cloud service.
 
 ## Download / use
 
-Open this repository's **Actions → Windows build → latest successful run** and
- download **Penumbra-Windows-x64**. Unzip and run `Penumbra.exe`. GitHub requires
-sign-in to download workflow artifacts, which are retained for 30 days. Release
-binaries are not yet code-signed or SmartScreen-reputation certified.
+Download the portable ZIP from [Releases](https://github.com/cristiantorresf19191919/Penumbra-Windows/releases).
+Unzip and run `Penumbra.exe`. This repository and release downloads are public.
+Release binaries are not yet code-signed or SmartScreen-reputation certified.
 
 Targets Windows 10 2004 or newer and Windows 11, x64. Use a supported Windows
 release. OpenGL-capable graphics drivers are required by the native GUI renderer.
@@ -40,12 +39,12 @@ powershell -ExecutionPolicy Bypass -File scripts/package.ps1
 ```
 
 The packaging command only builds/copies/zips project files. It does not change
-machine-wide PowerShell policy. The repository is private; authenticate to GitHub
-first. Keep `Cargo.lock` to reproduce dependency versions.
+machine-wide PowerShell policy. Keep `Cargo.lock` to reproduce dependency versions.
 
 ## Controls
 
-- **Now:** manual light, pause, a self-restoring eight-second night preview, Read,
+- **Now:** visible Contrast slider (−0.6 softer through 0 neutral to +0.5 crisper),
+  dedicated contrast reset, manual light, pause, a self-restoring eight-second night preview, Read,
   Ink Paper, Dark Room, Grayscale, and Focus.
 - **Schedule:** local-clock or offline solar phases, fade lengths, per-phase
   profiles, and Night Guard evening caps.
