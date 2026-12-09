@@ -174,7 +174,7 @@ impl PenumbraApp {
         ui.add_space(16.);
     }
     fn card<R>(ui: &mut egui::Ui, body: impl FnOnce(&mut egui::Ui) -> R) -> R {
-        crate::design::glass().show(ui, body).inner
+        crate::design::card(ui, AMBER, body)
     }
     fn slider(
         ui: &mut egui::Ui,
@@ -274,6 +274,7 @@ impl PenumbraApp {
             let (r, _) = ui.allocate_exact_size(Vec2::new(available, 116.), egui::Sense::hover());
             let center = r.center();
             let painter = ui.painter();
+            crate::design::orbit(painter, center, 48., 0.35, AMBER);
             let white = tone::whitepoint(self.engine.effective.temperature);
             let color = Color32::from_rgb(
                 (white[0] * 235.) as u8,
@@ -967,6 +968,8 @@ impl eframe::App for PenumbraApp {
         egui::CentralPanel::default()
             .frame(egui::Frame::new().fill(BG).inner_margin(28))
             .show(ctx, |ui| {
+                crate::design::atmosphere(ui, AMBER);
+                crate::design::reveal(ui, self.tab as u8);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     ui.set_max_width(780.);
                     if let Some(e) = self.error.clone() {
