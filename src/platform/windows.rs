@@ -793,7 +793,8 @@ pub struct Backend {
     last_verify: Instant,
     key_warnings: Arc<std::sync::Mutex<Vec<String>>>,
     matrix: Option<[f32; 25]>,
-    gray: bool,
+    last_color: Option<crate::tone::ColorMatrix>,
+    color_error: Option<String>,
     guardian_ok: bool,
     runtime_initialized: bool,
     guardian_process: Option<std::process::Child>,
@@ -899,7 +900,8 @@ impl Backend {
             last_verify: Instant::now(),
             key_warnings,
             matrix,
-            gray: false,
+            last_color: None,
+            color_error: None,
             guardian_ok: false,
             runtime_initialized,
             guardian_process: None,
@@ -985,7 +987,7 @@ impl Backend {
         let Some(d) = self.displays.iter_mut().find(|d| d.info.id == id) else {
             return Ok(());
         };
-        let mut gamma_profile = p.clone();
+        let mut gamma_profile = crate::tone::gamma_profile(p);
         if hardware && d.info.hardware_brightness {
             d.hardware_changed = true;
             for (m, (min, base, max)) in d.physical.iter().zip(&d.brightness) {
@@ -1059,7 +1061,7 @@ impl Backend {
         for d in &mut self.displays {
             d.restore();
         }
-        let _ = self.grayscale(false);
+        let _ = self.color_effects(0., false);
     }
     pub fn tick(&mut self) {
         let mut message: Message = unsafe { std::mem::zeroed() };
@@ -1076,6 +1078,16 @@ impl Backend {
         }
         if self.last_verify.elapsed() > Duration::from_secs(5) {
             self.last_verify = Instant::now();
+            if let Some(last) = self.last_color {
+                let mut actual = [0.; 25];
+                if unsafe { MagGetFullscreenColorEffect(actual.as_mut_ptr()) } != 0
+                    && !crate::tone::matrix_matches(&actual, &last)
+                {
+                    // Respect a new owner instead of fighting it every frame.
+                    self.last_color = None;
+                    self.color_error = Some("Another app changed the desktop color filter. Contrast is suspended; refresh displays to retry.".into());
+                }
+            }
             let topology = displays();
             if topology.len() != self.displays.len()
                 || topology.iter().any(|(_, id, rect)| {
@@ -1100,7 +1112,7 @@ impl Backend {
                             .any(|(a, b)| a.abs_diff(*b) > 514)
                     {
                         d.restore();
-                        self.warnings.push(format!("{}: another app changed gamma. Effects restored; pause Night light or f.lux, then refresh displays.",d.info.name));
+                        self.warnings.push(format!("{}: another app changed gamma. Gamma effects suspended; contrast remains independent. Refresh displays to retry warmth and tone controls.",d.info.name));
                         d.info.gamma = false;
                         d.baseline = None;
                     }
@@ -1110,6 +1122,13 @@ impl Backend {
     }
     pub fn refresh(&mut self) -> Result<(), String> {
         self.restore();
+        self.color_error = None;
+        if self.matrix.is_some() {
+            let mut current = [0.; 25];
+            if unsafe { MagGetFullscreenColorEffect(current.as_mut_ptr()) } != 0 {
+                self.matrix = Some(current);
+            }
+        }
         self.displays.clear();
         for (h, id, r) in displays() {
             self.displays.push(Display::capture(h, id, r));
@@ -1197,25 +1216,69 @@ impl Backend {
             .IlluminanceInLux()
             .ok()
     }
-    pub fn grayscale(&mut self, on: bool) -> Result<(), String> {
-        if on == self.gray {
+    pub fn color_effects(&mut self, contrast: f32, grayscale: bool) -> Result<(), String> {
+        let neutral = contrast == 0. && !grayscale;
+        if neutral && self.last_color.is_none() {
             return Ok(());
         }
-        let Some(base) = self.matrix else {
-            return Err("Windows magnification color filters are unavailable".into());
-        };
-        let gray = [
-            0.2126, 0.2126, 0.2126, 0., 0., 0.7152, 0.7152, 0.7152, 0., 0., 0.0722, 0.0722, 0.0722,
-            0., 0., 0., 0., 0., 1., 0., 0., 0., 0., 0., 1.,
-        ];
-        let m = if on { gray } else { base };
-        if unsafe { MagSetFullscreenColorEffect(m.as_ptr()) } == 0 {
-            return Err(
-                "Windows rejected the grayscale filter. Check accessibility color filters.".into(),
-            );
+        if !neutral {
+            if !self.guardian_ok || self.marker.with_extension("disarmed").exists() {
+                return Err(
+                    "Recovery guard restored your display. Restart Penumbra to enable contrast."
+                        .into(),
+                );
+            }
+            if let Some(error) = &self.color_error {
+                return Err(error.clone());
+            }
         }
-        self.gray = on;
+        let Some(base) = self.matrix else {
+            let error =
+                "Windows desktop color transforms are unavailable. Contrast cannot be applied."
+                    .to_string();
+            self.color_error = Some(error.clone());
+            return Err(error);
+        };
+        let target = crate::tone::color_matrix(contrast, grayscale, &base);
+        if self.last_color.as_ref() == Some(&target) {
+            return Ok(());
+        }
+        let result = unsafe { MagSetFullscreenColorEffect(target.as_ptr()) };
+        if result == 0 {
+            let error =
+                "Windows rejected the desktop color transform. Refresh displays to retry contrast."
+                    .to_string();
+            self.color_error = Some(error.clone());
+            return Err(error);
+        }
+        self.last_color = if neutral { None } else { Some(target) };
+        let mut actual = [0.; 25];
+        if !neutral
+            && (unsafe { MagGetFullscreenColorEffect(actual.as_mut_ptr()) } == 0
+                || !crate::tone::matrix_matches(&actual, &target))
+        {
+            // A successful API return alone does not prove the filter is active.
+            unsafe {
+                MagSetFullscreenColorEffect(base.as_ptr());
+            }
+            self.last_color = None;
+            let error = "Windows did not retain the contrast filter. Refresh displays to retry."
+                .to_string();
+            self.color_error = Some(error.clone());
+            return Err(error);
+        }
         Ok(())
+    }
+    pub fn color_status(&self) -> String {
+        if let Some(error) = &self.color_error {
+            format!("Contrast: {error}")
+        } else if self.matrix.is_none() {
+            "Contrast: Windows desktop color transforms are unavailable.".into()
+        } else if self.last_color.is_some() {
+            "Contrast: desktop color transform active and verified.".into()
+        } else {
+            "Contrast: desktop color transform ready (currently neutral or paused).".into()
+        }
     }
     pub fn login(&self, on: bool) -> Result<(), String> {
         use winreg::{RegKey, enums::HKEY_CURRENT_USER};

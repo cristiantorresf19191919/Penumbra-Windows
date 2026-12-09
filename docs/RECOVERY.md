@@ -2,7 +2,7 @@
 
 **Ctrl + Alt + Shift + 0** restores display effects and pauses Penumbra. The tray
 menu has the same restore action. Quit restores captured gamma, monitor backlight
-levels changed by Penumbra, and the original Magnification color matrix.
+levels changed by Penumbra, and the original Magnification color matrix (contrast and grayscale).
 
 Before effects are applied, Penumbra records original display state and starts a
 separate `Penumbra.exe --guardian <snapshot>` process. It waits for the parent

@@ -1,5 +1,58 @@
 use crate::model::Profile;
 pub type Ramp = [[u16; 256]; 3];
+pub type ColorMatrix = [f32; 25];
+
+/// Windows uses row-vector RGBA plus a translation row. Compose the user's
+/// existing color filter first, then our contrast/grayscale adjustment.
+pub fn color_matrix(contrast: f32, grayscale: bool, baseline: &ColorMatrix) -> ColorMatrix {
+    let c = if contrast.is_finite() {
+        contrast.clamp(-0.6, 0.5)
+    } else {
+        0.
+    };
+    let (gain, bias) = if c < 0. {
+        (1. + c * 0.42, -c * 0.30)
+    } else {
+        (1. + c, -c * 0.5)
+    };
+    let weights = [0.2126, 0.7152, 0.0722];
+    let mut effect = [0.; 25];
+    for input in 0..3 {
+        for output in 0..3 {
+            effect[input * 5 + output] = gain
+                * if grayscale {
+                    weights[input]
+                } else if input == output {
+                    1.
+                } else {
+                    0.
+                };
+        }
+        effect[20 + input] = bias;
+    }
+    effect[18] = 1.;
+    effect[24] = 1.;
+    std::array::from_fn(|i| {
+        (0..5)
+            .map(|k| baseline[i / 5 * 5 + k] * effect[k * 5 + i % 5])
+            .sum()
+    })
+}
+
+pub fn matrix_matches(a: &ColorMatrix, b: &ColorMatrix) -> bool {
+    a.iter()
+        .zip(b)
+        .all(|(a, b)| a.is_finite() && b.is_finite() && (a - b).abs() < 0.0001)
+}
+
+/// Contrast is applied once, by the desktop color matrix, independently of the
+/// driver gamma ramp used for warmth and the remaining tone controls.
+pub fn gamma_profile(profile: &Profile) -> Profile {
+    Profile {
+        contrast: 0.,
+        ..profile.clone()
+    }
+}
 pub fn identity() -> Ramp {
     std::array::from_fn(|_| std::array::from_fn(|i| (i * 257) as u16))
 }

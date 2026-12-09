@@ -44,7 +44,7 @@ machine-wide PowerShell policy. Keep `Cargo.lock` to reproduce dependency versio
 ## Controls
 
 - **Now:** visible Contrast slider (−0.6 softer through 0 neutral to +0.5 crisper),
-  dedicated contrast reset, manual light, pause, a self-restoring eight-second night preview, Read,
+  dedicated contrast reset, verified Windows desktop color transform (independent of driver gamma), manual light, pause, a self-restoring eight-second night preview, Read,
   Ink Paper, Dark Room, Grayscale, and Focus.
 - **Schedule:** local-clock or offline solar phases, fade lengths, per-phase
   profiles, and Night Guard evening caps.

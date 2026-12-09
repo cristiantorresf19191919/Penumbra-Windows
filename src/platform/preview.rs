@@ -51,7 +51,10 @@ impl Backend {
     pub fn lux(&self) -> Option<f32> {
         None
     }
-    pub fn grayscale(&mut self, _: bool) -> Result<(), String> {
+    pub fn color_status(&self) -> String {
+        "Contrast: preview only; display effects require Windows.".into()
+    }
+    pub fn color_effects(&mut self, _: f32, _: bool) -> Result<(), String> {
         Ok(())
     }
     pub fn login(&self, _: bool) -> Result<(), String> {

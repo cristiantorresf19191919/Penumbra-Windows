@@ -200,13 +200,21 @@ impl Engine {
         {
             self.effective = p;
         }
-        let excluded = s.displays.values().any(|d| d.excluded);
+        let excluded = self
+            .monitors
+            .iter()
+            .any(|m| s.displays.get(&m.id).is_some_and(|d| d.excluded));
         let grayscale_requested = (s.grayscale || (s.read_mode && s.ink_paper)) && !exception;
         let grayscale = grayscale_requested && !excluded;
-        if grayscale_requested && excluded {
-            self.warn("Grayscale is desktop-wide on Windows. It is suspended while any display is excluded.".into());
+        if (grayscale_requested || self.effective.contrast != 0.) && excluded {
+            self.warn("Contrast and grayscale are desktop-wide on Windows. They are suspended while a connected display is excluded.".into());
         }
-        if let Err(e) = self.backend.grayscale(grayscale) {
+        let contrast = if excluded {
+            0.
+        } else {
+            self.effective.contrast
+        };
+        if let Err(e) = self.backend.color_effects(contrast, grayscale) {
             self.warn(e);
         }
         for monitor in self.monitors.clone() {

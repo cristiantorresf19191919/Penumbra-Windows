@@ -18,6 +18,7 @@ struct State {
     reason: String,
     warnings: Vec<String>,
     diagnostics: Vec<String>,
+    color_status: String,
     lux: Option<f32>,
     break_remaining: u32,
     volume: Option<f32>,
@@ -32,6 +33,7 @@ impl Default for State {
             reason: "Starting display control…".into(),
             warnings: vec![],
             diagnostics: vec![],
+            color_status: "Contrast: starting display control…".into(),
             lux: None,
             break_remaining: 0,
             volume: None,
@@ -77,6 +79,12 @@ impl BackendProxy {
     }
     pub fn restore(&mut self) {
         let _ = self.tx.send(Command::Restore);
+    }
+    pub fn color_status(&self) -> String {
+        self.shared
+            .lock()
+            .map(|s| s.color_status.clone())
+            .unwrap_or_else(|_| "Contrast: display worker unavailable.".into())
     }
     pub fn diagnostics(&self) -> Vec<String> {
         self.shared
@@ -163,6 +171,7 @@ impl Controller {
                         reason: engine.reason.clone(),
                         warnings: engine.warnings.clone(),
                         diagnostics: engine.backend.diagnostics(),
+                        color_status: engine.backend.color_status(),
                         lux: engine.lux,
                         break_remaining: engine.break_remaining,
                         volume: audio,

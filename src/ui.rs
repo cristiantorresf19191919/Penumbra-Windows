@@ -241,7 +241,7 @@ impl PenumbraApp {
         );
         ui.label(
             RichText::new(
-                "Negative lifts the blacks and softens the punch. Positive crisps it up.",
+                "Negative lifts blacks. Positive adds punch. Applies across the desktop, independently of gamma.",
             )
             .small()
             .color(MUTED),
@@ -327,6 +327,20 @@ impl PenumbraApp {
         ui.add_space(16.);
         Self::card(ui, |ui| {
             ui.heading("Make it yours");
+            let contrast_status = if self.engine.monitors.iter().any(|m| {
+                self.settings
+                    .displays
+                    .get(&m.id)
+                    .is_some_and(|d| d.excluded)
+            }) {
+                "Contrast: suspended while a connected display is excluded.".into()
+            } else {
+                self.engine.backend.color_status()
+            };
+            ui.label(RichText::new(contrast_status).small().color(AMBER));
+            if ui.small_button("Refresh display effects").clicked() {
+                self.engine.refresh();
+            }
             if self.settings.schedule.enabled {
                 ui.label(
                     RichText::new("Schedule is active. Turn it off to use these manual settings.")
@@ -536,7 +550,7 @@ impl PenumbraApp {
                     ui.label(if monitor.gamma {
                         "Gamma available"
                     } else {
-                        "Gamma unavailable · overlay dimming only"
+                        "Gamma unavailable · contrast and overlay dimming remain separate"
                     });
                     ui.separator();
                     ui.label(if monitor.hardware_brightness {
@@ -837,7 +851,7 @@ impl PenumbraApp {
             ui.heading("Capabilities & diagnostics");
             ui.label("Native Rust + Win32. No browser runtime. No account. No telemetry.");
             ui.label("System output volume: 0–100%. The Mac app's 500% live audio boost is not available in this build; a safe Windows audio-processing path is still required.");
-            ui.label("Matte grain, paper wash, focus veil and vignette are native overlays. Backdrop diffusion is not implemented. Grayscale uses the Windows magnification color matrix.");
+            ui.label("Matte grain, paper wash, focus veil and vignette are native overlays. Backdrop diffusion is not implemented. Contrast and grayscale share a verified Windows desktop color matrix. They pause when a connected display is excluded.");
             for warning in self
                 .engine
                 .backend

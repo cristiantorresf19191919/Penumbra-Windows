@@ -9,12 +9,13 @@ build cannot certify your monitor, HDR mode, DDC controller, sensor, or audio de
 | Warmth 1200–6500 K | Win32 gamma ramp, composed with captured calibration; driver dependent |
 | Very low brightness | Gamma above a 60% floor plus a click-through layered veil |
 | Panel backlight | Optional DDC/CI on supported external monitors; laptop WMI not implemented |
-| Contrast, midpoint, black/white, shadows/highlights, sheen | Monotonic per-channel tone curve |
+| Contrast | Verified Windows desktop color matrix, independent of gamma; softer black lift or centered linear gain; desktop-wide and suspended if a connected display is excluded |
+| Midpoint, black/white, shadows/highlights, sheen | Monotonic per-channel gamma tone curve, driver dependent |
 | Paper, static grain, vignette | Premultiplied native layered-window texture, redrawn on changes |
 | Backdrop diffusion | Not implemented; no pretend blur control |
 | Colour Paper / Ink Paper | Paper profile, optional true Windows grayscale matrix |
 | Dark Room | Deep red whitepoint |
-| Grayscale | Windows Magnification API, restores captured matrix; suspended if any monitor is excluded |
+| Grayscale | Windows Magnification API, composed with contrast and captured matrix; suspended if a connected monitor is excluded |
 | Focus | Foreground window cutout; tracked only while effects are active |
 | Per-display controls | Exclusion, warmth offset, own brightness, matte scale; Windows device names |
 | Four daily phases | Editable Day/Sunset/Night/Bedtime profiles; continuous boundary fades |
@@ -31,7 +32,7 @@ build cannot certify your monitor, HDR mode, DDC controller, sensor, or audio de
 | Named profiles, persistence | JSON settings, backup before atomic replacement; import/export |
 | Process crash / hang recovery | Separate companion restores captured gamma, DDC levels, grayscale |
 | Night Shift integration | Link/workaround through Windows settings; no private Night light toggle |
-| Gamma conflict detection | Read-back warns and releases contested gamma; user refresh required |
+| Gamma conflict detection | Read-back warns and releases contested gamma; user refresh required; contrast remains independent |
 | Hot-plug / wake | Automatic five-second topology checks; manual Refresh after wake if driver state changed |
 | Capture exclusion | Overlay requests WDA_EXCLUDEFROMCAPTURE; supported Windows versions only |
 | Screen-share detection | No reliable global signal: executable exceptions and manual pause |
