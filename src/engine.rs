@@ -18,7 +18,7 @@ pub struct Engine {
     last_tick: Instant,
     last_environment: Instant,
     last_sensor: Instant,
-    last_topology: Instant,
+    break_config: (u32, u32, bool),
     break_started: Option<Instant>,
     next_break: Instant,
     preview_until: Option<Instant>,
@@ -45,7 +45,7 @@ impl Engine {
             last_tick: Instant::now(),
             last_environment: Instant::now() - Duration::from_secs(1),
             last_sensor: Instant::now() - Duration::from_secs(10),
-            last_topology: Instant::now(),
+            break_config: (20, 20, false),
             break_started: None,
             next_break: Instant::now() + Duration::from_secs(1200),
             preview_until: None,
@@ -95,9 +95,10 @@ impl Engine {
             self.lux = self.backend.lux();
             self.last_sensor = now;
         }
-        // Hot-plug and wake: compare geometry and names. Only reacquire handles after restoring old state.
-        if self.last_topology.elapsed() > Duration::from_secs(5) {
-            self.last_topology = now;
+        let break_config = (s.break_minutes, s.break_seconds, s.break_enabled);
+        if break_config != self.break_config {
+            self.skip_break(s);
+            self.break_config = break_config;
         }
         let wall = Local::now();
         let timestamp = wall.timestamp();

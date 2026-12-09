@@ -70,6 +70,11 @@ impl PenumbraApp {
         let volume = engine.backend.volume().ok();
         #[cfg(windows)]
         let tray = Self::make_tray(cc.egui_ctx.clone());
+        #[cfg(windows)]
+        if tray.is_some() && std::env::args().any(|a| a == "--background") {
+            cc.egui_ctx
+                .send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
         Self {
             settings,
             engine,
@@ -138,7 +143,6 @@ impl PenumbraApp {
         self.dirty = true;
         self.last_edit = Instant::now();
         self.engine.cancel_preview();
-        self.settings.auto_suspend_until = chrono::Local::now().timestamp() + 1800;
     }
     fn save(&mut self) {
         if !self.loaded {
@@ -182,6 +186,13 @@ impl PenumbraApp {
                 self.settings.close_to_tray = false;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        }
+        if matches!(
+            a,
+            Action::Warmer | Action::Cooler | Action::Dimmer | Action::Brighter
+        ) {
+            self.settings.schedule.enabled = false;
+            self.settings.auto_suspend_until = chrono::Local::now().timestamp() + 1800;
         }
         self.hud = Some((
             format!(

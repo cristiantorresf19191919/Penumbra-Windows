@@ -764,18 +764,22 @@ impl Backend {
         }
         let mut gamma_error = None;
         if let Some(base) = &d.baseline {
-            let ramp = crate::tone::ramp(&gamma_profile, base);
-            if d.last.as_ref() != Some(&ramp) {
-                if ramp == *base && d.last.is_none() {
-                } else if unsafe { SetDeviceGammaRamp(d.dc, &ramp as *const _ as *const c_void) }
-                    != 0
-                {
-                    d.last = Some(ramp);
-                } else {
-                    gamma_error = Some(format!(
-                        "{}: driver rejected gamma (HDR, Night light or display driver may own it). Overlay dimming remains available.",
-                        d.info.name
-                    ));
+            if d.info.gamma {
+                let ramp = crate::tone::ramp(&gamma_profile, base);
+                if d.last.as_ref() != Some(&ramp) {
+                    if ramp == *base && d.last.is_none() {
+                    } else if unsafe {
+                        SetDeviceGammaRamp(d.dc, &ramp as *const _ as *const c_void)
+                    } != 0
+                    {
+                        d.last = Some(ramp);
+                    } else {
+                        d.info.gamma = false;
+                        gamma_error = Some(format!(
+                            "{}: driver rejected gamma (HDR, Night light or display driver may own it). Overlay dimming remains available.",
+                            d.info.name
+                        ));
+                    }
                 }
             }
         }
