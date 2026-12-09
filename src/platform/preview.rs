@@ -9,6 +9,9 @@ impl Backend {
     pub fn new() -> Self {
         Self
     }
+    pub fn has_tray(&self) -> bool {
+        false
+    }
     pub fn monitors(&self) -> Vec<Monitor> {
         vec![Monitor {
             id: "preview".into(),

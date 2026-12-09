@@ -155,3 +155,54 @@ fn comfort_is_monotonic() {
     assert!(values.windows(2).all(|w| w[0] <= w[1]));
     assert!(values.iter().all(|v| (0.08..=1.).contains(v)));
 }
+
+#[test]
+fn shortcut_override_starts_from_the_scheduled_light() {
+    let mut settings = Settings::default();
+    settings.schedule.enabled = true;
+    let current = Profile {
+        temperature: 3000.,
+        brightness: 0.4,
+        ..Default::default()
+    };
+    penumbra_windows::runtime::apply_action(
+        &mut settings,
+        &current,
+        penumbra_windows::platform::Action::Warmer,
+    );
+    assert!(!settings.schedule.enabled);
+    assert_eq!(settings.profile.temperature, 2800.);
+    assert_eq!(settings.profile.brightness, 0.4);
+}
+#[test]
+fn toggle_resumes_a_timed_pause_instead_of_extending_it() {
+    let mut settings = Settings {
+        pause_until: chrono::Local::now().timestamp() + 900,
+        ..Default::default()
+    };
+    penumbra_windows::runtime::apply_action(
+        &mut settings,
+        &Profile::default(),
+        penumbra_windows::platform::Action::Toggle,
+    );
+    assert!(!settings.paused_at(chrono::Local::now().timestamp()));
+}
+#[cfg(not(windows))]
+#[test]
+fn display_worker_lives_without_ui_frames_and_shuts_down_cleanly() {
+    let mut controller = penumbra_windows::runtime::Controller::new(Settings::default(), || {});
+    let start = std::time::Instant::now();
+    loop {
+        controller.tick(&Settings::default());
+        if !controller.monitors.is_empty() {
+            break;
+        }
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    assert_eq!(controller.monitors[0].id, "preview");
+    controller.preview();
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    controller.tick(&Settings::default());
+    assert!(controller.effective.temperature < 6500.);
+}

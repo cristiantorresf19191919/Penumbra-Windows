@@ -6,7 +6,7 @@ levels changed by Penumbra, and the original Magnification color matrix.
 
 Before effects are applied, Penumbra records original display state and starts a
 separate `Penumbra.exe --guardian <snapshot>` process. It waits for the parent
-process to exit and checks a heartbeat. If the UI stalls for over 15 seconds, the
+process to exit and checks a heartbeat. If the display-control worker stalls for over 15 seconds, the
 companion restores the snapshot and disarms further changes until restart.
 The companion does not run a render loop or collect screen contents.
 

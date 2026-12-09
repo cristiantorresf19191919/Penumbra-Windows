@@ -70,6 +70,7 @@ an explicit local setting. No Mac private APIs are used.
 - `tone`: pure calibration composition, Kelvin whitepoints, curve shaping.
 - `schedule`: offline solar times and continuous circular-clock fades.
 - `engine`: profile composition and capability-aware display dispatch.
+- `runtime`: a dedicated display-owner worker, independent of UI/tray visibility.
 - `platform/windows`: isolated unsafe Win32 calls, gamma/DDC, premultiplied layered
   overlays, foreground/idle state, sensor, endpoint volume, recovery companion.
 - `ui`: egui/eframe native Rust interface and tray command routing.

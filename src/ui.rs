@@ -4,9 +4,9 @@
 // Typography: system-readable sans; small monospaced live values. Spacing: 8px base.
 use eframe::egui::{self, Color32, RichText, Stroke, Vec2};
 use penumbra_windows::{
-    engine::Engine,
     model::{Profile, Settings},
     platform::Action,
+    runtime::Controller,
     storage, tone,
 };
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ enum Tab {
 }
 pub struct PenumbraApp {
     settings: Settings,
-    engine: Engine,
+    engine: Controller,
     tab: Tab,
     path: std::path::PathBuf,
     dirty: bool,
@@ -43,8 +43,7 @@ pub struct PenumbraApp {
     last_tick: Instant,
     profile_phase: usize,
     import_path: String,
-    #[cfg(windows)]
-    tray: Option<tray_icon::TrayIcon>,
+    start_hidden: bool,
 }
 impl PenumbraApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
@@ -66,12 +65,11 @@ impl PenumbraApp {
         let loaded = result.is_ok();
         let error = result.as_ref().err().cloned();
         let settings = result.unwrap_or_default();
-        let engine = Engine::new();
+        let wake = cc.egui_ctx.clone();
+        let engine = Controller::new(settings.clone(), move || wake.request_repaint());
         let volume = engine.backend.volume().ok();
         #[cfg(windows)]
-        let tray = Self::make_tray(cc.egui_ctx.clone());
-        #[cfg(windows)]
-        if tray.is_some() && std::env::args().any(|a| a == "--background") {
+        if engine.backend.has_tray() && std::env::args().any(|a| a == "--background") {
             cc.egui_ctx
                 .send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
@@ -93,51 +91,8 @@ impl PenumbraApp {
             last_tick: Instant::now(),
             profile_phase: 0,
             import_path: String::new(),
-            #[cfg(windows)]
-            tray,
+            start_hidden: std::env::args().any(|a| a == "--background"),
         }
-    }
-    #[cfg(windows)]
-    fn make_tray(ctx: egui::Context) -> Option<tray_icon::TrayIcon> {
-        use tray_icon::{
-            Icon, TrayIconBuilder,
-            menu::{Menu, MenuEvent, MenuItem},
-        };
-        let menu = Menu::new();
-        let show = MenuItem::with_id("show", "Open Penumbra", true, None);
-        let pause = MenuItem::with_id("pause", "Pause / resume", true, None);
-        let restore = MenuItem::with_id("restore", "Restore all display effects", true, None);
-        let quit = MenuItem::with_id("quit", "Quit and restore", true, None);
-        let _ = menu.append_items(&[&show, &pause, &restore, &quit]);
-        MenuEvent::set_event_handler(Some(move |event: MenuEvent| {
-            ctx.data_mut(|data| {
-                let id = egui::Id::new("tray_commands");
-                let mut commands = data.remove_temp::<Vec<String>>(id).unwrap_or_default();
-                commands.push(event.id.as_ref().to_owned());
-                data.insert_temp(id, commands);
-            });
-            ctx.request_repaint();
-        }));
-        let mut rgba = vec![0; 32 * 32 * 4];
-        for y in 0..32 {
-            for x in 0..32 {
-                let distance = ((x as f32 - 15.5).powi(2) + (y as f32 - 15.5).powi(2)).sqrt();
-                let i = (y * 32 + x) * 4;
-                if distance < 12. {
-                    rgba[i] = 235;
-                    rgba[i + 1] = 185;
-                    rgba[i + 2] = 112;
-                    rgba[i + 3] = 255;
-                }
-            }
-        }
-        let icon = Icon::from_rgba(rgba, 32, 32).ok()?;
-        TrayIconBuilder::new()
-            .with_tooltip("Penumbra — display comfort")
-            .with_icon(icon)
-            .with_menu(Box::new(menu))
-            .build()
-            .ok()
     }
     fn edit(&mut self) {
         self.dirty = true;
@@ -339,6 +294,7 @@ impl PenumbraApp {
             }
             ui.add_enabled_ui(!self.settings.schedule.enabled, |ui| {
                 if Self::profile_controls(ui, &mut self.settings.profile) {
+                    self.settings.auto_suspend_until = chrono::Local::now().timestamp() + 1800;
                     self.edit();
                 }
             });
@@ -858,28 +814,29 @@ impl PenumbraApp {
 }
 impl eframe::App for PenumbraApp {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        if self.start_hidden && self.engine.backend.has_tray() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            self.start_hidden = false;
+        }
+
         #[cfg(windows)]
         {
-            let commands = ctx
-                .data_mut(|data| data.remove_temp::<Vec<String>>(egui::Id::new("tray_commands")))
-                .unwrap_or_default();
-            for command in commands {
-                let action = match command.as_str() {
-                    "show" => Action::Show,
-                    "pause" => Action::Toggle,
-                    "restore" => Action::Restore,
-                    "quit" => Action::Quit,
-                    _ => continue,
-                };
-                self.action(action, ctx);
-            }
             if ctx.input(|i| i.viewport().close_requested())
                 && self.settings.close_to_tray
-                && self.tray.is_some()
+                && self.engine.backend.has_tray()
             {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }
+        }
+        if let Some(settings) = self.engine.settings_changes() {
+            self.settings = settings;
+            self.dirty = true;
+            self.last_edit = Instant::now();
+            self.hud = Some(("Shortcut applied".into(), Instant::now()));
+        }
+        if self.volume.is_none() {
+            self.volume = self.engine.backend.volume().ok();
         }
         for action in self.engine.actions() {
             self.action(action, ctx);

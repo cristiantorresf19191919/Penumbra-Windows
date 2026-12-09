@@ -160,8 +160,232 @@ unsafe extern "system" {
     ) -> i32;
     fn RegisterHotKey(w: Handle, id: i32, mods: u32, key: u32) -> i32;
     fn UnregisterHotKey(w: Handle, id: i32) -> i32;
+    fn TranslateMessage(message: *const Message) -> i32;
+    fn DispatchMessageW(message: *const Message) -> isize;
     fn PeekMessageW(msg: *mut Message, w: Handle, min: u32, max: u32, remove: u32) -> i32;
     fn GetLastInputInfo(info: *mut LastInput) -> i32;
+    fn CreatePopupMenu() -> Handle;
+    fn AppendMenuW(menu: Handle, flags: u32, id: usize, text: *const u16) -> i32;
+    fn TrackPopupMenu(
+        menu: Handle,
+        flags: u32,
+        x: i32,
+        y: i32,
+        reserved: i32,
+        owner: Handle,
+        rect: *const WinRect,
+    ) -> u32;
+    fn DestroyMenu(menu: Handle) -> i32;
+    fn GetCursorPos(point: *mut Point) -> i32;
+    fn SetForegroundWindow(window: Handle) -> i32;
+    fn PostMessageW(window: Handle, message: u32, wp: usize, lp: isize) -> i32;
+    fn FindWindowW(class: *const u16, title: *const u16) -> Handle;
+    fn CreateIcon(
+        instance: Handle,
+        width: i32,
+        height: i32,
+        planes: u8,
+        bits: u8,
+        and: *const u8,
+        xor: *const u8,
+    ) -> Handle;
+    fn DestroyIcon(icon: Handle) -> i32;
+
+}
+#[repr(C)]
+struct NotifyIcon {
+    size: u32,
+    window: Handle,
+    id: u32,
+    flags: u32,
+    message: u32,
+    icon: Handle,
+    tip: [u16; 128],
+    state: u32,
+    state_mask: u32,
+    info: [u16; 256],
+    version: u32,
+    title: [u16; 64],
+    info_flags: u32,
+    guid: [u8; 16],
+    balloon_icon: Handle,
+}
+#[link(name = "shell32")]
+unsafe extern "system" {
+    fn Shell_NotifyIconW(message: u32, data: *const NotifyIcon) -> i32;
+}
+static TRAY_SENDER: std::sync::OnceLock<std::sync::Mutex<Option<mpsc::Sender<Action>>>> =
+    std::sync::OnceLock::new();
+fn send_tray(action: Action) {
+    if let Some(lock) = TRAY_SENDER.get()
+        && let Ok(sender) = lock.lock()
+        && let Some(sender) = sender.as_ref()
+    {
+        let _ = sender.send(action);
+    }
+}
+fn show_main_window() {
+    unsafe {
+        let window = FindWindowW(std::ptr::null(), wide("Penumbra").as_ptr());
+        if window != 0 {
+            ShowWindow(window, 9);
+            SetForegroundWindow(window);
+        }
+    }
+}
+unsafe extern "system" fn tray_proc(window: Handle, message: u32, wp: usize, lp: isize) -> isize {
+    if message == 0x8001 {
+        if lp as u32 == 0x202 || lp as u32 == 0x203 {
+            show_main_window();
+            send_tray(Action::Show);
+        }
+        if lp as u32 == 0x205 {
+            let menu = unsafe { CreatePopupMenu() };
+            for (id, label) in [
+                (1, "Open Penumbra"),
+                (2, "Pause / resume"),
+                (3, "Restore display effects"),
+                (4, "Quit and restore"),
+            ] {
+                unsafe {
+                    AppendMenuW(menu, 0, id, wide(label).as_ptr());
+                }
+            }
+            let mut point = Point { x: 0, y: 0 };
+            unsafe {
+                GetCursorPos(&mut point);
+                SetForegroundWindow(window);
+            }
+            let selected = unsafe {
+                TrackPopupMenu(
+                    menu,
+                    0x100 | 0x2,
+                    point.x,
+                    point.y,
+                    0,
+                    window,
+                    std::ptr::null(),
+                )
+            };
+            unsafe {
+                DestroyMenu(menu);
+                PostMessageW(window, 0, 0, 0);
+            }
+            let action = match selected {
+                1 => Some(Action::Show),
+                2 => Some(Action::Toggle),
+                3 => Some(Action::Restore),
+                4 => Some(Action::Quit),
+                _ => None,
+            };
+            if let Some(action) = action {
+                show_main_window();
+                send_tray(action);
+            }
+        }
+        return 0;
+    }
+    unsafe { DefWindowProcW(window, message, wp, lp) }
+}
+struct NativeTray {
+    window: Handle,
+    icon: Handle,
+}
+impl NativeTray {
+    fn new(sender: mpsc::Sender<Action>) -> Option<Self> {
+        *TRAY_SENDER
+            .get_or_init(|| std::sync::Mutex::new(None))
+            .lock()
+            .ok()? = Some(sender);
+        let class = wide("PenumbraTrayCommands");
+        let instance = unsafe { GetModuleHandleW(std::ptr::null()) };
+        let cls = WndClass {
+            style: 0,
+            proc: Some(tray_proc),
+            cls_extra: 0,
+            wnd_extra: 0,
+            instance,
+            icon: 0,
+            cursor: 0,
+            background: 0,
+            menu: std::ptr::null(),
+            class: class.as_ptr(),
+        };
+        unsafe {
+            RegisterClassW(&cls);
+        }
+        let window = unsafe {
+            CreateWindowExW(
+                0x80,
+                class.as_ptr(),
+                class.as_ptr(),
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                instance,
+                std::ptr::null(),
+            )
+        };
+        if window == 0 {
+            return None;
+        }
+        let mut pixels = vec![0u8; 32 * 32 * 4];
+        let mut mask = [255u8; 128];
+        for y in 0..32 {
+            for x in 0..32 {
+                if (x as f32 - 15.5).hypot(y as f32 - 15.5) < 12. {
+                    let i = (y * 32 + x) * 4;
+                    pixels[i] = 112;
+                    pixels[i + 1] = 185;
+                    pixels[i + 2] = 235;
+                    pixels[i + 3] = 255;
+                    mask[y * 4 + x / 8] &= !(0x80 >> (x % 8));
+                }
+            }
+        }
+        let icon = unsafe { CreateIcon(instance, 32, 32, 1, 32, mask.as_ptr(), pixels.as_ptr()) };
+        let mut data: NotifyIcon = unsafe { std::mem::zeroed() };
+        data.size = std::mem::size_of::<NotifyIcon>() as u32;
+        data.window = window;
+        data.id = 1;
+        data.flags = 1 | 2 | 4;
+        data.message = 0x8001;
+        data.icon = icon;
+        let tip = wide("Penumbra — a little less glare");
+        data.tip[..tip.len()].copy_from_slice(&tip);
+        if icon == 0 || unsafe { Shell_NotifyIconW(0, &data) } == 0 {
+            unsafe {
+                if icon != 0 {
+                    DestroyIcon(icon);
+                }
+                DestroyWindow(window);
+            }
+            return None;
+        }
+        Some(Self { window, icon })
+    }
+}
+impl Drop for NativeTray {
+    fn drop(&mut self) {
+        let mut data: NotifyIcon = unsafe { std::mem::zeroed() };
+        data.size = std::mem::size_of::<NotifyIcon>() as u32;
+        data.window = self.window;
+        data.id = 1;
+        unsafe {
+            Shell_NotifyIconW(2, &data);
+            DestroyIcon(self.icon);
+            DestroyWindow(self.window);
+        }
+        if let Some(lock) = TRAY_SENDER.get()
+            && let Ok(mut value) = lock.lock()
+        {
+            *value = None;
+        }
+    }
 }
 #[link(name = "gdi32")]
 unsafe extern "system" {
@@ -572,6 +796,7 @@ pub struct Backend {
     gray: bool,
     guardian_ok: bool,
     guardian_process: Option<std::process::Child>,
+    tray: Option<NativeTray>,
 }
 impl Default for Backend {
     fn default() -> Self {
@@ -598,6 +823,7 @@ impl Backend {
         let marker =
             crate::storage::directory().join(format!("recovery-{}.json", std::process::id()));
         let (tx, rx) = mpsc::channel();
+        let tray = NativeTray::new(tx.clone());
         let stop = Arc::new(AtomicBool::new(false));
         let keys = Arc::new(AtomicBool::new(true));
         let key_warnings = Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -661,6 +887,7 @@ impl Backend {
             gray: false,
             guardian_ok: false,
             guardian_process: None,
+            tray,
         };
         out.arm_guardian();
         out
@@ -721,6 +948,9 @@ impl Backend {
                 "Display changes disabled: recovery companion could not start: {e}"
             ));
         }
+    }
+    pub fn has_tray(&self) -> bool {
+        self.tray.is_some()
     }
     pub fn monitors(&self) -> Vec<Monitor> {
         self.displays.iter().map(|d| d.info.clone()).collect()
@@ -814,6 +1044,14 @@ impl Backend {
         let _ = self.grayscale(false);
     }
     pub fn tick(&mut self) {
+        let mut message: Message = unsafe { std::mem::zeroed() };
+        while unsafe { PeekMessageW(&mut message, 0, 0, 0, 1) } != 0 {
+            unsafe {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
+        }
+
         if self.last_heartbeat.elapsed() > Duration::from_secs(1) {
             let _ = std::fs::write(self.marker.with_extension("heartbeat"), b"alive");
             self.last_heartbeat = Instant::now();
