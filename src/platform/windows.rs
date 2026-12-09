@@ -795,6 +795,7 @@ pub struct Backend {
     matrix: Option<[f32; 25]>,
     gray: bool,
     guardian_ok: bool,
+    runtime_initialized: bool,
     guardian_process: Option<std::process::Child>,
     tray: Option<NativeTray>,
 }
@@ -806,6 +807,12 @@ impl Default for Backend {
 impl Backend {
     pub fn new() -> Self {
         let _ = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+        let runtime_initialized = unsafe {
+            ::windows::Win32::System::WinRT::RoInitialize(
+                ::windows::Win32::System::WinRT::RO_INIT_SINGLETHREADED,
+            )
+        }
+        .is_ok();
         let mut ds = vec![];
         for (h, id, r) in displays() {
             ds.push(Display::capture(h, id, r));
@@ -842,11 +849,19 @@ impl Backend {
                 (0x25, 3, Action::Warmer),
                 (0x27, 3, Action::Cooler),
             ];
+            if unsafe { RegisterHotKey(0, 0, 7 | 0x4000, 0x30) } == 0
+                && let Ok(mut warnings) = kw.lock()
+            {
+                warnings.push(
+                    "Emergency restore shortcut is already in use. Keep tray Restore accessible."
+                        .into(),
+                );
+            }
             let mut registered = false;
             while !st.load(Ordering::Relaxed) {
                 let enabled = ks.load(Ordering::Relaxed);
                 if enabled != registered {
-                    for (i, (key, mods, _)) in bindings.iter().enumerate() {
+                    for (i, (key, mods, _)) in bindings.iter().enumerate().skip(1) {
                         unsafe {
                             if enabled {
                                 if RegisterHotKey(0, i as i32, *mods | 0x4000, *key) == 0
@@ -886,6 +901,7 @@ impl Backend {
             matrix,
             gray: false,
             guardian_ok: false,
+            runtime_initialized,
             guardian_process: None,
             tray,
         };
@@ -971,6 +987,7 @@ impl Backend {
         };
         let mut gamma_profile = p.clone();
         if hardware && d.info.hardware_brightness {
+            d.hardware_changed = true;
             for (m, (min, base, max)) in d.physical.iter().zip(&d.brightness) {
                 if max > min {
                     let target =
@@ -980,6 +997,7 @@ impl Backend {
                     {
                         return Err(format!("{} rejected hardware brightness", d.info.name));
                     }
+                    d.hardware_changed = true;
                 }
             }
             d.last_hardware = Some((p.brightness.max(0.15) * 10000.) as u32);
@@ -1235,7 +1253,12 @@ impl Drop for Backend {
         let _ = std::fs::remove_file(self.marker.with_extension("ready"));
         let _ = std::fs::remove_file(&self.marker);
         let _ = std::fs::remove_file(self.marker.with_extension("heartbeat"));
-        unsafe { MagUninitialize() };
+        unsafe {
+            MagUninitialize();
+            if self.runtime_initialized {
+                ::windows::Win32::System::WinRT::RoUninitialize();
+            }
+        }
     }
 }
 pub fn atomic_replace(temp: &Path, path: &Path) -> Result<(), String> {

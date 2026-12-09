@@ -24,7 +24,7 @@ build cannot certify your monitor, HDR mode, DDC controller, sensor, or audio de
 | Ambient light | Windows LightSensor when hardware/driver supplies one; manual fallback |
 | Automatic brightness | Lux comfort heuristic with manual-adjustment holdoff |
 | Eye breaks | Configurable countdown and dimming; postponement during fullscreen/idle/exceptions |
-| Global shortcuts | RegisterHotKey; shortcuts can conflict with other applications |
+| Global shortcuts | RegisterHotKey; emergency restore reserved even if regular shortcuts are disabled; conflicts reported |
 | Shortcut feedback | In-window value receipt; not a separate global overlay HUD yet |
 | Menu bar | Windows tray menu; main window remains directly accessible |
 | Launch at login | Current-user Run key, opt-in; no administrator requirement |

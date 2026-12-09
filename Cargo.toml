@@ -14,7 +14,7 @@ chrono = { version = "0.4", features = ["serde"] }
 directories = "6"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.58", features = ["Win32_Foundation", "Win32_System_Com", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Devices_Sensors", "Foundation"] }
+windows = { version = "0.58", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_WinRT", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints", "Devices_Sensors", "Foundation"] }
 winreg = "0.55"
 
 [profile.release]
