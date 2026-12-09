@@ -200,7 +200,12 @@ impl Engine {
         {
             self.effective = p;
         }
-        let grayscale = (s.grayscale || (s.read_mode && s.ink_paper)) && !exception;
+        let excluded = s.displays.values().any(|d| d.excluded);
+        let grayscale_requested = (s.grayscale || (s.read_mode && s.ink_paper)) && !exception;
+        let grayscale = grayscale_requested && !excluded;
+        if grayscale_requested && excluded {
+            self.warn("Grayscale is desktop-wide on Windows. It is suspended while any display is excluded.".into());
+        }
         if let Err(e) = self.backend.grayscale(grayscale) {
             self.warn(e);
         }
@@ -210,18 +215,7 @@ impl Engine {
                 self.backend.restore_monitor(&monitor.id);
                 continue;
             }
-            let mut p = self.effective.clone();
-            p.temperature = (p.temperature + prefs.temperature_offset).clamp(1200., 6500.);
-            if let Some(b) = prefs.brightness {
-                p.brightness = b;
-                if protected {
-                    p.brightness = p.brightness.min(s.night_guard.brightness);
-                }
-            }
-            if protected {
-                p.temperature = p.temperature.min(s.night_guard.temperature);
-            }
-            p.matte *= prefs.matte_scale;
+            let p = display_profile(&self.effective, &prefs, s, protected);
             let focus = if s.focus && !exception {
                 self.foreground.rect.clone()
             } else {
@@ -248,4 +242,26 @@ impl Engine {
             }
         }
     }
+}
+
+/// Final constraints run after animation and monitor overrides, so neither can
+/// temporarily bypass Night Guard's caps.
+pub fn display_profile(
+    effective: &Profile,
+    prefs: &crate::model::DisplayPreference,
+    s: &Settings,
+    protected: bool,
+) -> Profile {
+    let mut p = effective.clone();
+    p.temperature = (p.temperature + prefs.temperature_offset).clamp(1200., 6500.);
+    if let Some(brightness) = prefs.brightness {
+        p.brightness = brightness;
+    }
+    p.matte *= prefs.matte_scale;
+    if protected {
+        p.brightness = p.brightness.min(s.night_guard.brightness);
+        p.temperature = p.temperature.min(s.night_guard.temperature);
+        p.matte = p.matte.max(s.night_guard.matte);
+    }
+    p
 }

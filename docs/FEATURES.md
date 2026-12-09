@@ -14,7 +14,7 @@ build cannot certify your monitor, HDR mode, DDC controller, sensor, or audio de
 | Backdrop diffusion | Not implemented; no pretend blur control |
 | Colour Paper / Ink Paper | Paper profile, optional true Windows grayscale matrix |
 | Dark Room | Deep red whitepoint |
-| Grayscale | Windows Magnification API, restores previously captured matrix |
+| Grayscale | Windows Magnification API, restores captured matrix; suspended if any monitor is excluded |
 | Focus | Foreground window cutout; tracked only while effects are active |
 | Per-display controls | Exclusion, warmth offset, own brightness, matte scale; Windows device names |
 | Four daily phases | Editable Day/Sunset/Night/Bedtime profiles; continuous boundary fades |

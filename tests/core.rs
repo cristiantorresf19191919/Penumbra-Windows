@@ -206,3 +206,24 @@ fn display_worker_lives_without_ui_frames_and_shuts_down_cleanly() {
     controller.tick(&Settings::default());
     assert!(controller.effective.temperature < 6500.);
 }
+
+#[test]
+fn night_guard_survives_monitor_overrides_and_fade_in() {
+    let mut settings = Settings::default();
+    settings.night_guard.enabled = true;
+    let prefs = penumbra_windows::model::DisplayPreference {
+        brightness: Some(1.),
+        temperature_offset: 1500.,
+        matte_scale: 0.,
+        ..Default::default()
+    };
+    let actual =
+        penumbra_windows::engine::display_profile(&Profile::default(), &prefs, &settings, true);
+    assert!(actual.brightness <= settings.night_guard.brightness);
+    assert!(actual.temperature <= settings.night_guard.temperature);
+    assert!(actual.matte >= settings.night_guard.matte);
+    let ordinary =
+        penumbra_windows::engine::display_profile(&Profile::default(), &prefs, &settings, false);
+    assert_eq!(ordinary.brightness, 1.);
+    assert_eq!(ordinary.matte, 0.);
+}
