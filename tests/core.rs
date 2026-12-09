@@ -81,8 +81,10 @@ fn missing_fields_keep_defaults() {
 }
 #[test]
 fn pause_has_a_concrete_expiry() {
-    let mut s = Settings::default();
-    s.pause_until = 100;
+    let mut s = Settings {
+        pause_until: 100,
+        ..Default::default()
+    };
     assert!(s.paused_at(99));
     assert!(!s.paused_at(100));
     s.paused = true;

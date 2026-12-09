@@ -48,12 +48,12 @@ pub fn solar_minutes(day: u32, lat: f64, lon: f64, offset_minutes: i32, rise: bo
 pub fn boundaries(s: &Settings, now: DateTime<Local>) -> (u32, u32, u32) {
     let mut rise = s.schedule.sunrise;
     let mut set = s.schedule.sunset;
-    if s.schedule.solar {
-        if let (Some(lat), Some(lon)) = (s.schedule.latitude, s.schedule.longitude) {
-            let offset = now.offset().local_minus_utc() / 60;
-            rise = solar_minutes(now.ordinal(), lat, lon, offset, true).unwrap_or(rise);
-            set = solar_minutes(now.ordinal(), lat, lon, offset, false).unwrap_or(set);
-        }
+    if s.schedule.solar
+        && let (Some(lat), Some(lon)) = (s.schedule.latitude, s.schedule.longitude)
+    {
+        let offset = now.offset().local_minus_utc() / 60;
+        rise = solar_minutes(now.ordinal(), lat, lon, offset, true).unwrap_or(rise);
+        set = solar_minutes(now.ordinal(), lat, lon, offset, false).unwrap_or(set);
     }
     (rise, set, s.schedule.bedtime)
 }

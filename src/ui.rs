@@ -1000,16 +1000,16 @@ impl eframe::App for PenumbraApp {
                     }
                 });
         }
-        if let Some((message, start)) = &self.hud {
-            if start.elapsed() < Duration::from_secs(2) {
-                egui::Area::new("hud".into())
-                    .anchor(egui::Align2::CENTER_BOTTOM, [0., -80.])
-                    .show(ctx, |ui| {
-                        Self::card(ui, |ui| {
-                            ui.label(RichText::new(message).color(AMBER));
-                        });
+        if let Some((message, start)) = &self.hud
+            && start.elapsed() < Duration::from_secs(2)
+        {
+            egui::Area::new("hud".into())
+                .anchor(egui::Align2::CENTER_BOTTOM, [0., -80.])
+                .show(ctx, |ui| {
+                    Self::card(ui, |ui| {
+                        ui.label(RichText::new(message).color(AMBER));
                     });
-            }
+                });
         }
         ctx.request_repaint_after(if self.engine.effective == self.settings.profile {
             Duration::from_millis(500)

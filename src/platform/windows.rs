@@ -1,5 +1,12 @@
 //! The only module allowed to call Win32. Handles never leave their owning thread.
 use super::*;
+use ::windows::Win32::{
+    Media::Audio::{
+        Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator, eMultimedia,
+        eRender,
+    },
+    System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx},
+};
 use std::{
     ffi::c_void,
     path::Path,
@@ -10,13 +17,6 @@ use std::{
     },
     thread,
     time::{Duration, Instant},
-};
-use windows::Win32::{
-    Media::Audio::{
-        Endpoints::IAudioEndpointVolume, IMMDeviceEnumerator, MMDeviceEnumerator, eMultimedia,
-        eRender,
-    },
-    System::Com::{CLSCTX_ALL, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx},
 };
 type Handle = isize;
 #[repr(C)]
@@ -371,10 +371,10 @@ impl Display {
         }
     }
     fn restore(&mut self) {
-        if self.last.take().is_some() {
-            if let Some(ramp) = &self.baseline {
-                unsafe { SetDeviceGammaRamp(self.dc, ramp as *const _ as *const c_void) };
-            }
+        if self.last.take().is_some()
+            && let Some(ramp) = &self.baseline
+        {
+            unsafe { SetDeviceGammaRamp(self.dc, ramp as *const _ as *const c_void) };
         }
         if self.hardware_changed {
             for (m, (_, b, _)) in self.physical.iter().zip(&self.brightness) {
@@ -623,10 +623,10 @@ impl Backend {
                     for (i, (key, mods, _)) in bindings.iter().enumerate() {
                         unsafe {
                             if enabled {
-                                if RegisterHotKey(0, i as i32, *mods | 0x4000, *key) == 0 {
-                                    if let Ok(mut warnings) = kw.lock() {
-                                        warnings.push(format!("Shortcut {key:#x} is already in use. Use the tray or window controls instead."));
-                                    }
+                                if RegisterHotKey(0, i as i32, *mods | 0x4000, *key) == 0
+                                    && let Ok(mut warnings) = kw.lock()
+                                {
+                                    warnings.push(format!("Shortcut {key:#x} is already in use. Use the tray or window controls instead."));
                                 }
                             } else {
                                 UnregisterHotKey(0, i as i32);
@@ -763,23 +763,22 @@ impl Backend {
             d.last_hardware = None;
         }
         let mut gamma_error = None;
-        if let Some(base) = &d.baseline {
-            if d.info.gamma {
-                let ramp = crate::tone::ramp(&gamma_profile, base);
-                if d.last.as_ref() != Some(&ramp) {
-                    if ramp == *base && d.last.is_none() {
-                    } else if unsafe {
-                        SetDeviceGammaRamp(d.dc, &ramp as *const _ as *const c_void)
-                    } != 0
-                    {
-                        d.last = Some(ramp);
-                    } else {
-                        d.info.gamma = false;
-                        gamma_error = Some(format!(
-                            "{}: driver rejected gamma (HDR, Night light or display driver may own it). Overlay dimming remains available.",
-                            d.info.name
-                        ));
-                    }
+        if let Some(base) = &d.baseline
+            && d.info.gamma
+        {
+            let ramp = crate::tone::ramp(&gamma_profile, base);
+            if d.last.as_ref() != Some(&ramp) {
+                if ramp == *base && d.last.is_none() {
+                } else if unsafe { SetDeviceGammaRamp(d.dc, &ramp as *const _ as *const c_void) }
+                    != 0
+                {
+                    d.last = Some(ramp);
+                } else {
+                    d.info.gamma = false;
+                    gamma_error = Some(format!(
+                        "{}: driver rejected gamma (HDR, Night light or display driver may own it). Overlay dimming remains available.",
+                        d.info.name
+                    ));
                 }
             }
         }
@@ -934,7 +933,7 @@ impl Backend {
         }
     }
     pub fn lux(&self) -> Option<f32> {
-        use windows::Devices::Sensors::LightSensor;
+        use ::windows::Devices::Sensors::LightSensor;
         LightSensor::GetDefault()
             .ok()?
             .GetCurrentReading()
@@ -1024,15 +1023,16 @@ pub fn atomic_replace(temp: &Path, path: &Path) -> Result<(), String> {
 fn restore_snapshot(snapshot: &Snapshot) {
     for (h, id, _) in displays() {
         if let Some(s) = snapshot.displays.iter().find(|s| s.id == id) {
-            if let Some(rows) = &s.ramp {
-                if rows.len() == 3 && rows.iter().all(|r| r.len() == 256) {
-                    let ramp: Ramp = std::array::from_fn(|c| std::array::from_fn(|i| rows[c][i]));
-                    let dc = dc_for(&id);
-                    if dc != 0 {
-                        unsafe {
-                            SetDeviceGammaRamp(dc, &ramp as *const _ as *const c_void);
-                            DeleteDC(dc);
-                        }
+            if let Some(rows) = &s.ramp
+                && rows.len() == 3
+                && rows.iter().all(|r| r.len() == 256)
+            {
+                let ramp: Ramp = std::array::from_fn(|c| std::array::from_fn(|i| rows[c][i]));
+                let dc = dc_for(&id);
+                if dc != 0 {
+                    unsafe {
+                        SetDeviceGammaRamp(dc, &ramp as *const _ as *const c_void);
+                        DeleteDC(dc);
                     }
                 }
             }
@@ -1055,12 +1055,13 @@ fn restore_snapshot(snapshot: &Snapshot) {
             }
         }
     }
-    if let Some(matrix) = &snapshot.matrix {
-        if matrix.len() == 25 && unsafe { MagInitialize() } != 0 {
-            unsafe {
-                MagSetFullscreenColorEffect(matrix.as_ptr());
-                MagUninitialize();
-            }
+    if let Some(matrix) = &snapshot.matrix
+        && matrix.len() == 25
+        && unsafe { MagInitialize() } != 0
+    {
+        unsafe {
+            MagSetFullscreenColorEffect(matrix.as_ptr());
+            MagUninitialize();
         }
     }
 }

@@ -120,10 +120,11 @@ impl Engine {
         } else {
             s.profile.clone()
         };
-        if s.auto_light && s.auto_suspend_until < timestamp {
-            if let Some(lux) = self.lux {
-                p.brightness = p.brightness.min(tone::comfort_brightness(lux));
-            }
+        if s.auto_light
+            && s.auto_suspend_until < timestamp
+            && let Some(lux) = self.lux
+        {
+            p.brightness = p.brightness.min(tone::comfort_brightness(lux));
         }
         if s.read_mode {
             let paper = Profile::preset("Colour paper");
