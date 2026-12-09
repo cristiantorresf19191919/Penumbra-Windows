@@ -116,3 +116,11 @@ All rights reserved for original Penumbra code. No license is granted for
 redistribution or modification by third parties. Dependencies retain their own
 licenses. This repository is a separate Windows implementation; the Mac app remains
 at [Penumbra](https://github.com/cristiantorresf19191919/Penumbra).
+
+## Windows glass refresh
+
+App-selected dark/light themes now remain consistent when Windows uses another
+appearance. Glass capsules have short hover, press and selection transitions;
+reduced-motion preferences disable them. Filled slider tracks and readable value
+controls improve precision. Original app icons are embedded in the executable
+and window, with `app.ico` included for shortcuts. No idle decorative animation.

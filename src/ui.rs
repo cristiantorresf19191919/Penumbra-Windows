@@ -1,6 +1,6 @@
 // Intent: a calm control room for people working into the evening.
 // Palette: ink, charcoal, ivory and one amber accent, taken from the Mac app's night light.
-// Depth/surfaces: quiet surface shifts, one-pixel borders, no decorative glass blur.
+// Depth/surfaces: graphite glass, fine rims and input-driven motion.
 // Typography: system-readable sans; small monospaced live values. Spacing: 8px base.
 use eframe::egui::{self, Color32, RichText, Stroke, Vec2};
 use penumbra_windows::{
@@ -183,8 +183,35 @@ impl PenumbraApp {
         label: &str,
         suffix: &str,
     ) -> bool {
-        ui.add(egui::Slider::new(value, range).text(label).suffix(suffix))
-            .changed()
+        let mut changed = false;
+        let span = (*range.end() - *range.start()).abs();
+        ui.vertical(|ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new(label).strong());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    changed |= ui
+                        .add(
+                            egui::DragValue::new(value)
+                                .range(range.clone())
+                                .speed(span / 500.)
+                                .max_decimals(if span > 100. { 0 } else { 2 })
+                                .suffix(suffix),
+                        )
+                        .changed();
+                });
+            });
+            ui.scope(|ui| {
+                ui.spacing_mut().slider_width = ui.available_width().max(120.);
+                changed |= ui
+                    .add(
+                        egui::Slider::new(value, range)
+                            .show_value(false)
+                            .trailing_fill(true),
+                    )
+                    .changed();
+            });
+        });
+        changed
     }
     fn profile_controls(ui: &mut egui::Ui, p: &mut Profile) -> bool {
         let mut c = false;
@@ -200,15 +227,15 @@ impl PenumbraApp {
             p.brightness = brightness / 100.;
             c = true;
         }
+        c |= Self::slider(ui, &mut p.contrast, -0.6..=0.5, "Contrast", "");
         ui.horizontal(|ui| {
-            c |= Self::slider(ui, &mut p.contrast, -0.6..=0.5, "Contrast", "");
-            if ui.small_button("Reset contrast").clicked() {
+            if ui.small_button("Reset contrast to neutral").clicked() {
                 p.contrast = 0.;
                 c = true;
             }
         });
         ui.label(
-            RichText::new("Softer ← 0 is neutral → Crisper")
+            RichText::new("Softer  |  0 = neutral  |  Crisper")
                 .small()
                 .color(MUTED),
         );

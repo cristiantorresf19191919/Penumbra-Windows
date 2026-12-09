@@ -19,6 +19,7 @@ fn main() -> eframe::Result {
     };
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default()
+            .with_icon(crate::design::icon())
             .with_title("Penumbra")
             .with_inner_size([1040., 760.])
             .with_min_inner_size([800., 600.]),
