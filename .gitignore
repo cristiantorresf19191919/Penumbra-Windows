@@ -1,0 +1,9 @@
+/target/
+/dist/
+.DS_Store
+.env
+.env.*
+*.pfx
+*.p12
+*.key
+*.pem
